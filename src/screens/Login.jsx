@@ -4,8 +4,8 @@ import React from 'react';
 import { Field, Button } from '../components/Primitives';
 
 export const Login = ({ onSubmit }) => {
-  const [user, setUser] = React.useState('lquispe');
-  const [pwd, setPwd] = React.useState('••••••••••');
+  const [user, setUser] = React.useState('');
+  const [pwd, setPwd] = React.useState('');
   return (
     <div className="login-shell">
       <div className="login-panel">

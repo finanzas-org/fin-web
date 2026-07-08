@@ -8,7 +8,7 @@ import {
 
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { Modal, Button, ToastStack } from './components/Primitives';
+import { ToastStack } from './components/Primitives';
 
 import { Login } from './screens/Login';
 import { Dashboard } from './screens/Dashboard';
@@ -17,13 +17,16 @@ import { NewCredit } from './screens/NewCredit';
 import { Schedule } from './screens/Schedule';
 import { ClientsList } from './screens/ClientsList';
 import { ClientDetail } from './screens/ClientDetail';
+import { ClientForm } from './screens/ClientForm';
 import { VehiclesList } from './screens/VehiclesList';
 import { VehicleDetail } from './screens/VehicleDetail';
+import { VehicleForm } from './screens/VehicleForm';
 // Reports is migrated (src/screens/Reports.jsx) but intentionally not routed here yet.
 
-import { buildSchedule, fmtMoney, fmtDate } from './data/amortize';
-import { SEED_CLIENTS } from './data/clients';
-import { SEED_VEHICLES } from './data/vehicles';
+import { useClient, useClientCredits, useCreateClient, useUpdateClient } from './hooks/useClients';
+import { useVehicle, useCreateVehicle, useUpdateVehicle } from './hooks/useVehicles';
+import { useCredit, useCreditSchedule, useCreateCredit, useUpdateCredit } from './hooks/useCredits';
+import { useLogin, logout } from './hooks/useAuth';
 
 import './colors_and_type.css';
 import './app.css';
@@ -46,7 +49,7 @@ const SEED_CREDITS = [
 ];
 
 // ----- Layout: sidebar + topbar shell shared by every authenticated screen
-function Layout({ credits, advisor, toasts, dismiss, onLogout, pushToast, modal, onCloseModal, onConfirmAnular }) {
+function Layout({ advisor, toasts, dismiss, onLogout, pushToast }) {
   const location = useLocation();
   const [crumbs, setCrumbs] = useState([{ label: 'Panel' }]);
 
@@ -75,19 +78,6 @@ function Layout({ credits, advisor, toasts, dismiss, onLogout, pushToast, modal,
         </main>
       </div>
 
-      <Modal open={modal?.kind === 'anular'} onClose={onCloseModal}>
-        <div className="modal-body">
-          <h3>Anular crédito</h3>
-          <p>
-            ¿Anular el crédito <span className="id">{modal?.credit?.id}</span>? Esta acción no se puede deshacer.
-          </p>
-        </div>
-        <div className="modal-footer">
-          <Button variant="secondary" onClick={onCloseModal}>Cancelar</Button>
-          <Button variant="destructive" onClick={onConfirmAnular}>Sí, anular</Button>
-        </div>
-      </Modal>
-
       <ToastStack toasts={toasts} onDismiss={dismiss} />
     </div>
   );
@@ -96,13 +86,12 @@ function Layout({ credits, advisor, toasts, dismiss, onLogout, pushToast, modal,
 // ----- Per-screen route wrappers: translate router state (params/navigate) into
 // the same props the screen components already expect.
 
-function DashboardPage({ credits }) {
+function DashboardPage() {
   const navigate = useNavigate();
   const { setCrumbs } = useOutletContext();
   useEffect(() => { setCrumbs([{ label: 'Panel' }]); }, [setCrumbs]);
   return (
     <Dashboard
-      credits={credits}
       onOpenCredit={(c) => navigate(`/credits/${c.id}`)}
       onNew={() => navigate('/credits/new')}
       onGoCredits={() => navigate('/credits')}
@@ -110,7 +99,7 @@ function DashboardPage({ credits }) {
   );
 }
 
-function CreditsListPage({ credits }) {
+function CreditsListPage() {
   const navigate = useNavigate();
   const { setCrumbs } = useOutletContext();
   useEffect(() => {
@@ -118,51 +107,88 @@ function CreditsListPage({ credits }) {
   }, [setCrumbs, navigate]);
   return (
     <CreditsList
-      credits={credits}
       onOpenCredit={(c) => navigate(`/credits/${c.id}`)}
       onNew={() => navigate('/credits/new')}
     />
   );
 }
 
-function NewCreditPage({ onSaveDraft, onGenerate }) {
+function NewCreditPage() {
+  const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { setCrumbs } = useOutletContext();
+  const isEdit = !!id;
+  const { data: credito, isLoading } = useCredit(id);
+  const createMutation = useCreateCredit();
+  const updateMutation = useUpdateCredit();
+
   useEffect(() => {
     setCrumbs([
       { label: 'Panel', onClick: () => navigate('/') },
       { label: 'Créditos', onClick: () => navigate('/credits') },
-      { label: 'Nuevo crédito' },
+      { label: isEdit ? `Editar #${id}` : 'Nuevo crédito' },
     ]);
-  }, [setCrumbs, navigate]);
+  }, [setCrumbs, navigate, isEdit, id]);
+
+  if (isEdit && isLoading) return <p>Cargando crédito…</p>;
+  if (isEdit && !credito) return <Navigate to="/credits" replace />;
+  if (isEdit && credito.estado !== 'BORRADOR') return <Navigate to={`/credits/${id}`} replace />;
+
+  const handleSubmit = (form) => {
+    if (isEdit) {
+      updateMutation.mutate(
+        { id: credito.id, data: form },
+        { onSuccess: (updated) => navigate(`/credits/${updated.id}`) }
+      );
+    } else {
+      createMutation.mutate(form, {
+        onSuccess: (created) => navigate(`/credits/${created.id}`),
+      });
+    }
+  };
+
   return (
     <NewCredit
-      onSaveDraft={onSaveDraft}
-      onGenerate={onGenerate}
-      onCancel={() => navigate('/credits')}
+      mode={isEdit ? 'edit' : 'create'}
+      initial={isEdit ? credito : undefined}
+      prefill={!isEdit ? location.state : undefined}
+      submitting={createMutation.isPending || updateMutation.isPending}
+      submitError={createMutation.error || updateMutation.error}
+      onSubmit={handleSubmit}
+      onCancel={() => navigate(isEdit ? `/credits/${id}` : '/credits')}
     />
   );
 }
 
-function SchedulePage({ credits, onAnular }) {
+function SchedulePage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { setCrumbs } = useOutletContext();
-  const credit = credits.find((c) => c.id === id);
+  const { credito, cronograma, isLoading, error } = useCreditSchedule(id);
 
   useEffect(() => {
     setCrumbs([
       { label: 'Panel', onClick: () => navigate('/') },
       { label: 'Créditos', onClick: () => navigate('/credits') },
-      { label: credit?.id || '' },
+      { label: credito ? `#${credito.id}` : '' },
     ]);
-  }, [setCrumbs, navigate, credit]);
+  }, [setCrumbs, navigate, credito]);
 
-  if (!credit) return <Navigate to="/credits" replace />;
-  return <Schedule credit={credit} onAnular={() => onAnular(credit)} onBack={() => navigate('/credits')} />;
+  if (isLoading) return <p>Cargando crédito…</p>;
+  if (error || !credito) return <Navigate to="/credits" replace />;
+
+  return (
+    <Schedule
+      credito={credito}
+      cronograma={cronograma || []}
+      onBack={() => navigate('/credits')}
+      onEdit={() => navigate(`/credits/${id}/edit`)}
+    />
+  );
 }
 
-function ClientsListPage({ credits }) {
+function ClientsListPage() {
   const navigate = useNavigate();
   const { setCrumbs } = useOutletContext();
   useEffect(() => {
@@ -170,40 +196,93 @@ function ClientsListPage({ credits }) {
   }, [setCrumbs, navigate]);
   return (
     <ClientsList
-      clients={SEED_CLIENTS}
-      credits={credits}
-      onOpenClient={(cl) => navigate(`/clients/${cl.doc}`)}
+      onOpenClient={(cl) => navigate(`/clients/${cl.dni}`)}
+      onNewClient={() => navigate('/clients/new')}
     />
   );
 }
 
-function ClientDetailPage({ credits, onNewCreditForClient }) {
-  const { doc } = useParams();
+function ClientDetailPage({ onNewCreditForClient }) {
+  const { dni } = useParams();
   const navigate = useNavigate();
   const { setCrumbs } = useOutletContext();
-  const client = SEED_CLIENTS.find((c) => c.doc === doc);
+  const { data: client, isPending, isError } = useClient(dni);
+  const { data: clientCredits, isLoading: creditsLoading } = useClientCredits(client?.id);
 
   useEffect(() => {
     setCrumbs([
       { label: 'Panel', onClick: () => navigate('/') },
       { label: 'Clientes', onClick: () => navigate('/clients') },
-      { label: client?.name || '' },
+      { label: client ? `${client.nombres} ${client.apellidos}` : '' },
     ]);
   }, [setCrumbs, navigate, client]);
 
-  if (!client) return <Navigate to="/clients" replace />;
+  // isPending (not isLoading): useClient(dni) starts disabled while the
+  // sibling useClients() list is loading, and a disabled query reports
+  // isLoading=false even with no data yet — isPending is the field that
+  // stays true through that window, so a cold/direct navigation here
+  // doesn't get redirected to /clients before the data ever had a chance
+  // to arrive.
+  if (isPending) return <p>Cargando cliente…</p>;
+  if (isError || !client) return <Navigate to="/clients" replace />;
+
   return (
     <ClientDetail
       client={client}
-      credits={credits}
+      credits={clientCredits}
+      creditsLoading={creditsLoading}
       onOpenCredit={(c) => navigate(`/credits/${c.id}`)}
       onNewCreditForClient={() => onNewCreditForClient(client)}
-      onBack={() => navigate('/clients')}
+      onEdit={() => navigate(`/clients/${dni}/edit`)}
     />
   );
 }
 
-function VehiclesListPage({ credits }) {
+function ClientFormPage() {
+  const { dni } = useParams();
+  const navigate = useNavigate();
+  const { setCrumbs } = useOutletContext();
+  const isEdit = !!dni;
+  const { data: client, isPending } = useClient(dni);
+  const createMutation = useCreateClient();
+  const updateMutation = useUpdateClient();
+
+  useEffect(() => {
+    setCrumbs([
+      { label: 'Panel', onClick: () => navigate('/') },
+      { label: 'Clientes', onClick: () => navigate('/clients') },
+      { label: isEdit ? 'Editar cliente' : 'Nuevo cliente' },
+    ]);
+  }, [setCrumbs, navigate, isEdit]);
+
+  if (isEdit && isPending) return <p>Cargando cliente…</p>;
+  if (isEdit && !client) return <Navigate to="/clients" replace />;
+
+  const handleSubmit = (form) => {
+    if (isEdit) {
+      updateMutation.mutate(
+        { id: client.id, data: form },
+        { onSuccess: (updated) => navigate(`/clients/${updated.dni}`) }
+      );
+    } else {
+      createMutation.mutate(form, {
+        onSuccess: (created) => navigate(`/clients/${created.dni}`),
+      });
+    }
+  };
+
+  return (
+    <ClientForm
+      mode={isEdit ? 'edit' : 'create'}
+      initial={isEdit ? client : undefined}
+      submitting={createMutation.isPending || updateMutation.isPending}
+      onSubmit={handleSubmit}
+      onCancel={() => navigate(isEdit ? `/clients/${dni}` : '/clients')}
+    />
+  );
+}
+
+function VehiclesListPage() {
   const navigate = useNavigate();
   const { setCrumbs } = useOutletContext();
   useEffect(() => {
@@ -211,35 +290,82 @@ function VehiclesListPage({ credits }) {
   }, [setCrumbs, navigate]);
   return (
     <VehiclesList
-      vehicles={SEED_VEHICLES}
-      credits={credits}
-      onOpenVehicle={(v) => navigate(`/vehicles/${v.sku}`)}
+      onOpenVehicle={(v) => navigate(`/vehicles/${v.id}`)}
+      onNewVehicle={() => navigate('/vehicles/new')}
     />
   );
 }
 
 function VehicleDetailPage({ credits, onNewCreditForVehicle }) {
-  const { sku } = useParams();
+  const { id } = useParams();
   const navigate = useNavigate();
   const { setCrumbs } = useOutletContext();
-  const vehicle = SEED_VEHICLES.find((v) => v.sku === sku);
+  // isPending, not isLoading — see the comment in ClientDetailPage above,
+  // same disabled-query-on-cold-navigation issue applies to useVehicle(id).
+  const { data: vehicle, isPending, isError } = useVehicle(id);
 
   useEffect(() => {
     setCrumbs([
       { label: 'Panel', onClick: () => navigate('/') },
       { label: 'Vehículos', onClick: () => navigate('/vehicles') },
-      { label: vehicle ? `${vehicle.brand} ${vehicle.model}` : '' },
+      { label: vehicle ? `${vehicle.marca} ${vehicle.modelo}` : '' },
     ]);
   }, [setCrumbs, navigate, vehicle]);
 
-  if (!vehicle) return <Navigate to="/vehicles" replace />;
+  if (isPending) return <p>Cargando vehículo…</p>;
+  if (isError || !vehicle) return <Navigate to="/vehicles" replace />;
+
   return (
     <VehicleDetail
       vehicle={vehicle}
       credits={credits}
       onOpenCredit={(c) => navigate(`/credits/${c.id}`)}
       onNewCreditForVehicle={() => onNewCreditForVehicle(vehicle)}
-      onBack={() => navigate('/vehicles')}
+      onEdit={() => navigate(`/vehicles/${id}/edit`)}
+    />
+  );
+}
+
+function VehicleFormPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { setCrumbs } = useOutletContext();
+  const isEdit = !!id;
+  const { data: vehicle, isPending } = useVehicle(id);
+  const createMutation = useCreateVehicle();
+  const updateMutation = useUpdateVehicle();
+
+  useEffect(() => {
+    setCrumbs([
+      { label: 'Panel', onClick: () => navigate('/') },
+      { label: 'Vehículos', onClick: () => navigate('/vehicles') },
+      { label: isEdit ? 'Editar vehículo' : 'Nuevo vehículo' },
+    ]);
+  }, [setCrumbs, navigate, isEdit]);
+
+  if (isEdit && isPending) return <p>Cargando vehículo…</p>;
+  if (isEdit && !vehicle) return <Navigate to="/vehicles" replace />;
+
+  const handleSubmit = (form) => {
+    if (isEdit) {
+      updateMutation.mutate(
+        { id: vehicle.id, data: form },
+        { onSuccess: (updated) => navigate(`/vehicles/${updated.id}`) }
+      );
+    } else {
+      createMutation.mutate(form, {
+        onSuccess: (created) => navigate(`/vehicles/${created.id}`),
+      });
+    }
+  };
+
+  return (
+    <VehicleForm
+      mode={isEdit ? 'edit' : 'create'}
+      initial={isEdit ? vehicle : undefined}
+      submitting={createMutation.isPending || updateMutation.isPending}
+      onSubmit={handleSubmit}
+      onCancel={() => navigate(isEdit ? `/vehicles/${id}` : '/vehicles')}
     />
   );
 }
@@ -252,10 +378,14 @@ function RequireAuth({ isAuthenticated, children }) {
 // ----- Root: owns state, wraps everything in the router
 function AppRoutes() {
   const navigate = useNavigate();
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [credits, setCredits] = useState(SEED_CREDITS);
+  const [isAuthenticated, setIsAuthenticated] = useState(() => !!localStorage.getItem('access_token'));
+  // Credits module is fully connected now (see hooks/useCredits.ts) except
+  // for this one leftover: VehicleDetail.jsx's "créditos asociados" table
+  // still cross-references this static mock array (no ?vehiculo= filter on
+  // the backend yet). Kept only for that placeholder.
+  const credits = SEED_CREDITS;
   const [toasts, setToasts] = useState([]);
-  const [modal, setModal] = useState(null);
+  const loginMutation = useLogin();
 
   const pushToast = (t) => {
     const id = Math.random().toString(36).slice(2);
@@ -264,80 +394,34 @@ function AppRoutes() {
   };
   const dismiss = (id) => setToasts((arr) => arr.filter((x) => x.id !== id));
 
-  const handleLogin = () => {
-    setIsAuthenticated(true);
-    pushToast({ kind: 'success', title: 'Sesión iniciada', desc: ADVISOR.name });
-    navigate('/');
+  const handleLogin = ({ user, pwd }) => {
+    loginMutation.mutate(
+      { username: user, password: pwd },
+      {
+        onSuccess: () => {
+          setIsAuthenticated(true);
+          pushToast({ kind: 'success', title: 'Sesión iniciada', desc: ADVISOR.name });
+          navigate('/');
+        },
+        onError: () => {
+          pushToast({ kind: 'error', title: 'Usuario o contraseña incorrectos' });
+        },
+      }
+    );
   };
   const handleLogout = () => {
+    logout();
     setIsAuthenticated(false);
     navigate('/login');
   };
 
-  const handleSaveDraft = (form) => {
-    const id = `CRD-2026-00${185 + credits.filter((c) => c.status === 'BORRADOR').length}`;
-    const newCredit = {
-      id,
-      client: form.clientName || 'Sin nombre',
-      clientDoc: form.clientDoc,
-      vehicle: `${form.vehicleBrand} ${form.vehicleModel}`.trim() || '—',
-      vehicleBrand: form.vehicleBrand, vehicleModel: form.vehicleModel,
-      amountRaw: Number(String(form.amount).replace(/[^\d.]/g, '')) || 0,
-      amount: form.amount, tea: Number(form.tea) || 0, term: Number(form.term) || 0,
-      installment: '—',
-      status: 'BORRADOR',
-      date: fmtDate(new Date()),
-      startDate: form.startDate,
-    };
-    setCredits([newCredit, ...credits]);
-    pushToast({ kind: 'success', title: 'Borrador guardado', desc: `${id} · hace un momento` });
-    navigate('/credits');
-  };
-
-  const handleGenerate = (form) => {
-    const id = `CRD-2026-00${185 + credits.length}`;
-    const principal = Number(String(form.amount).replace(/[^\d.]/g, '')) || 0;
-    const { cuota } = buildSchedule({
-      principal, teaPct: Number(form.tea), termMonths: Number(form.term), startDate: form.startDate,
-    });
-    const newCredit = {
-      id,
-      client: form.clientName,
-      clientDoc: form.clientDoc,
-      vehicle: `${form.vehicleBrand} ${form.vehicleModel}`.trim(),
-      vehicleBrand: form.vehicleBrand, vehicleModel: form.vehicleModel,
-      amountRaw: principal,
-      amount: fmtMoney(principal),
-      tea: Number(form.tea),
-      term: Number(form.term),
-      installment: fmtMoney(cuota),
-      status: 'VIGENTE',
-      date: fmtDate(new Date()),
-      startDate: form.startDate,
-    };
-    setCredits([newCredit, ...credits]);
-    pushToast({ kind: 'success', title: 'Cronograma generado', desc: `${id} · ${form.term} cuotas mensuales` });
-    navigate(`/credits/${id}`);
-  };
-
-  const handleAnular = (credit) => setModal({ kind: 'anular', credit });
-  const confirmAnular = () => {
-    if (!modal) return;
-    const updated = credits.map((c) =>
-      c.id === modal.credit.id ? { ...c, status: 'ANULADO' } : c
-    );
-    setCredits(updated);
-    pushToast({ kind: 'info', title: 'Crédito anulado', desc: `${modal.credit.id} ya no se puede modificar.` });
-    setModal(null);
-  };
-
   const handleNewCreditForClient = (client) => {
-    pushToast({ kind: 'info', title: 'Pre-cargando formulario', desc: `Cliente ${client.name}` });
-    navigate('/credits/new');
+    pushToast({ kind: 'info', title: 'Pre-cargando formulario', desc: `Cliente ${client.nombres} ${client.apellidos}` });
+    navigate('/credits/new', { state: { clienteId: client.id } });
   };
   const handleNewCreditForVehicle = (vehicle) => {
-    pushToast({ kind: 'info', title: 'Pre-cargando formulario', desc: `${vehicle.brand} ${vehicle.model}` });
-    navigate('/credits/new');
+    pushToast({ kind: 'info', title: 'Pre-cargando formulario', desc: `${vehicle.marca} ${vehicle.modelo}` });
+    navigate('/credits/new', { state: { vehiculoId: vehicle.id } });
   };
 
   return (
@@ -349,27 +433,28 @@ function AppRoutes() {
           element={
             <RequireAuth isAuthenticated={isAuthenticated}>
               <Layout
-                credits={credits}
                 advisor={ADVISOR}
                 toasts={toasts}
                 dismiss={dismiss}
                 onLogout={handleLogout}
                 pushToast={pushToast}
-                modal={modal}
-                onCloseModal={() => setModal(null)}
-                onConfirmAnular={confirmAnular}
               />
             </RequireAuth>
           }
         >
-          <Route path="/" element={<DashboardPage credits={credits} />} />
-          <Route path="/credits" element={<CreditsListPage credits={credits} />} />
-          <Route path="/credits/new" element={<NewCreditPage onSaveDraft={handleSaveDraft} onGenerate={handleGenerate} />} />
-          <Route path="/credits/:id" element={<SchedulePage credits={credits} onAnular={handleAnular} />} />
-          <Route path="/clients" element={<ClientsListPage credits={credits} />} />
-          <Route path="/clients/:doc" element={<ClientDetailPage credits={credits} onNewCreditForClient={handleNewCreditForClient} />} />
-          <Route path="/vehicles" element={<VehiclesListPage credits={credits} />} />
-          <Route path="/vehicles/:sku" element={<VehicleDetailPage credits={credits} onNewCreditForVehicle={handleNewCreditForVehicle} />} />
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/credits" element={<CreditsListPage />} />
+          <Route path="/credits/new" element={<NewCreditPage />} />
+          <Route path="/credits/:id/edit" element={<NewCreditPage />} />
+          <Route path="/credits/:id" element={<SchedulePage />} />
+          <Route path="/clients" element={<ClientsListPage />} />
+          <Route path="/clients/new" element={<ClientFormPage />} />
+          <Route path="/clients/:dni/edit" element={<ClientFormPage />} />
+          <Route path="/clients/:dni" element={<ClientDetailPage onNewCreditForClient={handleNewCreditForClient} />} />
+          <Route path="/vehicles" element={<VehiclesListPage />} />
+          <Route path="/vehicles/new" element={<VehicleFormPage />} />
+          <Route path="/vehicles/:id/edit" element={<VehicleFormPage />} />
+          <Route path="/vehicles/:id" element={<VehicleDetailPage credits={credits} onNewCreditForVehicle={handleNewCreditForVehicle} />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

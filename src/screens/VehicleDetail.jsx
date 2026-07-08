@@ -1,100 +1,57 @@
 // Vehicle detail page
 
 import { Button, Badge, Kpi } from '../components/Primitives';
-import { IconDownload, IconPlus, IconInfo, IconCredits, IconChevron } from '../components/Icons';
+import { IconDownload, IconPlus, IconCredits, IconChevron } from '../components/Icons';
+import { vehicleCode, formatPrecio } from './VehiclesList';
 import { vehicleSummary } from '../data/vehicles';
-import { fmtMoney } from '../data/amortize';
-import { VehicleStatusBadge } from './VehiclesList';
 
-export const VehicleDetail = ({ vehicle, credits, onOpenCredit, onNewCreditForVehicle, onBack }) => {
-  const summary = vehicleSummary(vehicle, credits);
-
-  const maxFinAmount = vehicle.priceList * (vehicle.maxFinPct / 100);
-  const minDownPay   = vehicle.priceList - maxFinAmount;
-  const refTea       = 14.50;
-  const refTerm      = Math.min(60, vehicle.maxTermMonths);
-  // Quick installment estimation (French method, monthly)
-  const monthlyRate  = Math.pow(1 + refTea / 100, 1 / 12) - 1;
-  const refInstall   = monthlyRate > 0
-    ? (maxFinAmount * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -refTerm))
-    : maxFinAmount / refTerm;
+export const VehicleDetail = ({ vehicle, credits = [], onOpenCredit, onNewCreditForVehicle, onEdit }) => {
+  // NOTE: cross-references vehicle vs. the still-mocked credits array by
+  // brand/model substring (data/vehicles.js#vehicleSummary), same as before
+  // this module was connected. There's no ?vehiculo= filter on the backend
+  // yet and the credits module isn't connected either, so this table stays
+  // a placeholder until that's wired up (mirrors the credit-row dead-end
+  // already present in ClientDetail).
+  const summary = vehicleSummary({ brand: vehicle.marca, model: vehicle.modelo }, credits);
 
   return (
     <>
       <div className="page-header">
         <div>
-          <h1>{vehicle.brand} {vehicle.model}</h1>
+          <h1>{vehicle.marca} {vehicle.modelo}</h1>
           <div className="sub">
-            <span className="mono">{vehicle.sku}</span> · Año {vehicle.year} · {vehicle.category} · {vehicle.dealer}
-            <span className="status-inline"><VehicleStatusBadge status={vehicle.status} /></span>
+            <span className="mono">{vehicleCode(vehicle)}</span> · Año {vehicle.anio}
+            {vehicle.cliente && <> · {vehicle.cliente.nombres} {vehicle.cliente.apellidos}</>}
           </div>
         </div>
         <div className="page-actions">
           <Button variant="secondary" icon={<IconDownload size={16} />}>Exportar ficha</Button>
+          <Button variant="secondary" onClick={onEdit}>Editar vehículo</Button>
           <Button onClick={() => onNewCreditForVehicle(vehicle)} icon={<IconPlus size={16} />}>Generar crédito</Button>
         </div>
       </div>
 
       <div className="kpi-grid">
-        <Kpi label="Precio lista"        value={`S/ ${fmtMoney(vehicle.priceList)}`}    delta={`Mín. negociable S/ ${fmtMoney(vehicle.priceMin)}`} />
-        <Kpi label="Máximo financiable"  value={`S/ ${fmtMoney(maxFinAmount)}`}          delta={`${vehicle.maxFinPct}% del precio lista`} />
-        <Kpi label="Cuota inicial mín."  value={`S/ ${fmtMoney(minDownPay)}`}            delta={`${100 - vehicle.maxFinPct}% del precio lista`} />
-        <Kpi label="Stock disponible"    value={vehicle.stock > 0 ? String(vehicle.stock) : '—'} unit={vehicle.stock > 0 ? 'unid.' : undefined} delta={vehicle.stock === 0 ? 'Reposición en 4 semanas' : vehicle.stock < 3 ? 'Stock bajo' : 'Disponibilidad inmediata'} deltaSign={vehicle.stock < 3 ? 'neg' : undefined} />
+        <Kpi label="Precio de venta" value={formatPrecio(vehicle.precio_venta, vehicle.moneda)} />
       </div>
 
-      <div className="detail-grid">
-        <div className="card detail-card">
-          <div className="card-head card-head-tight">
-            <h2>Ficha técnica</h2>
-          </div>
-          <dl className="kv">
-            <div><dt>SKU</dt><dd className="mono">{vehicle.sku}</dd></div>
-            <div><dt>Marca</dt><dd>{vehicle.brand}</dd></div>
-            <div><dt>Modelo</dt><dd>{vehicle.model}</dd></div>
-            <div><dt>Año modelo</dt><dd>{vehicle.year}</dd></div>
-            <div><dt>Categoría</dt><dd>{vehicle.category}</dd></div>
-            <div><dt>Carrocería</dt><dd>{vehicle.bodyType}</dd></div>
-            <div><dt>Transmisión</dt><dd>{vehicle.transmission}</dd></div>
-            <div><dt>Combustible</dt><dd>{vehicle.fuel}</dd></div>
-            <div><dt>Motor</dt><dd>{vehicle.engine}</dd></div>
-            <div><dt>Concesionario</dt><dd>{vehicle.dealer}</dd></div>
-          </dl>
+      <div className="card detail-card">
+        <div className="card-head card-head-tight">
+          <h2>Ficha técnica</h2>
         </div>
-
-        <div className="card detail-card">
-          <div className="card-head card-head-tight">
-            <h2>Condiciones de financiamiento</h2>
-          </div>
-          <dl className="kv">
-            <div><dt>Precio lista</dt><dd className="mono-amt">S/ {fmtMoney(vehicle.priceList)}</dd></div>
-            <div><dt>Precio mínimo negociable</dt><dd className="mono-amt">S/ {fmtMoney(vehicle.priceMin)}</dd></div>
-            <div><dt>Financiamiento máximo</dt><dd className="mono-amt">{vehicle.maxFinPct}%</dd></div>
-            <div><dt>Plazo máximo</dt><dd className="mono-amt">{vehicle.maxTermMonths} meses</dd></div>
-            <div><dt>Cuota inicial mínima</dt><dd className="mono-amt">{100 - vehicle.maxFinPct}%</dd></div>
-            <div><dt>Estado en catálogo</dt><dd><VehicleStatusBadge status={vehicle.status} /></dd></div>
-          </dl>
-
-          <div className="sim-block">
-            <div className="sim-head">
-              <span className="lbl">Simulación referencial</span>
-              <span className="text-muted">Capital máx. · TEA {refTea.toFixed(2)}% · {refTerm} meses</span>
+        <dl className="kv">
+          <div><dt>Marca</dt><dd>{vehicle.marca}</dd></div>
+          <div><dt>Modelo</dt><dd>{vehicle.modelo}</dd></div>
+          <div><dt>Año</dt><dd>{vehicle.anio}</dd></div>
+          <div><dt>Precio de venta</dt><dd className="mono-amt">{formatPrecio(vehicle.precio_venta, vehicle.moneda)}</dd></div>
+          <div><dt>Moneda</dt><dd>{vehicle.moneda}</dd></div>
+          {vehicle.cliente && (
+            <div>
+              <dt>Cliente</dt>
+              <dd>{vehicle.cliente.nombres} {vehicle.cliente.apellidos} <span className="text-muted mono">({vehicle.cliente.dni})</span></dd>
             </div>
-            <div className="sim-row">
-              <span className="lbl">Capital financiado</span>
-              <span className="val mono-amt">S/ {fmtMoney(maxFinAmount)}</span>
-            </div>
-            <div className="sim-row">
-              <span className="lbl">Cuota mensual estimada</span>
-              <span className="val mono-amt highlight">S/ {fmtMoney(refInstall)}</span>
-            </div>
-            <div className="capacity-note">
-              <IconInfo size={14} />
-              <span>
-                Cifras referenciales calculadas con el método francés. La tasa final depende del perfil crediticio del cliente.
-              </span>
-            </div>
-          </div>
-        </div>
+          )}
+        </dl>
       </div>
 
       <div className="card" style={{ padding: 0 }}>

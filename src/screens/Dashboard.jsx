@@ -2,9 +2,12 @@
 
 import { Button, Badge } from '../components/Primitives';
 import { IconPlus, IconChevron } from '../components/Icons';
+import { useCredits } from '../hooks/useCredits';
 
-export const Dashboard = ({ credits, onOpenCredit, onNew, onGoCredits }) => {
+export const Dashboard = ({ onOpenCredit, onNew, onGoCredits }) => {
+  const { data: credits = [], isLoading } = useCredits();
   const recent = credits.slice(0, 6);
+
   return (
     <>
       <div className="page-header">
@@ -31,22 +34,22 @@ export const Dashboard = ({ credits, onOpenCredit, onNew, onGoCredits }) => {
               <th>Código</th>
               <th>Cliente</th>
               <th>Vehículo</th>
-              <th className="num">Monto (S/)</th>
-              <th className="num">Cuota (S/)</th>
+              <th className="num">Plazo</th>
               <th>Estado</th>
               <th>Fecha</th>
             </tr>
           </thead>
           <tbody>
-            {recent.map((c) => (
+            {isLoading ? (
+              <tr><td colSpan={6} className="text-secondary">Cargando créditos…</td></tr>
+            ) : recent.map((c) => (
               <tr key={c.id} className="clickable" onClick={() => onOpenCredit(c)}>
-                <td className="mono">{c.id}</td>
-                <td>{c.client}</td>
-                <td>{c.vehicle}</td>
-                <td className="num">{c.amount}</td>
-                <td className="num">{c.installment}</td>
-                <td><Badge status={c.status} /></td>
-                <td className="text-secondary">{c.date}</td>
+                <td className="mono">#{c.id}</td>
+                <td>{c.vehiculo?.cliente?.nombres} {c.vehiculo?.cliente?.apellidos}</td>
+                <td>{c.vehiculo?.marca} {c.vehiculo?.modelo}</td>
+                <td className="num">{c.plazo_meses} m</td>
+                <td><Badge status={c.estado} /></td>
+                <td className="text-secondary">{c.fecha_desembolso}</td>
               </tr>
             ))}
           </tbody>

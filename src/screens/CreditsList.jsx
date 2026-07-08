@@ -3,25 +3,31 @@
 import React from 'react';
 import { Button, Badge } from '../components/Primitives';
 import { IconDownload, IconPlus, IconSearch, IconChevron, IconFile } from '../components/Icons';
+import { useCredits } from '../hooks/useCredits';
 
-export const CreditsList = ({ credits, onOpenCredit, onNew }) => {
+export const CreditsList = ({ onOpenCredit, onNew }) => {
   const [filter, setFilter] = React.useState('TODOS');
   const [query, setQuery] = React.useState('');
 
-  const filtered = credits
-    .filter((c) => filter === 'TODOS' || c.status === filter)
-    .filter((c) =>
-      !query ||
-      c.id.toLowerCase().includes(query.toLowerCase()) ||
-      c.client.toLowerCase().includes(query.toLowerCase())
-    );
+  const estado = filter === 'TODOS' ? undefined : filter;
+  const { data: credits = [], isLoading, isError } = useCredits(estado);
+
+  const filtered = credits.filter((c) => {
+    if (!query) return true;
+    const q = query.toLowerCase();
+    const cliente = `${c.vehiculo?.cliente?.nombres || ''} ${c.vehiculo?.cliente?.apellidos || ''}`.toLowerCase();
+    const vehiculo = `${c.vehiculo?.marca || ''} ${c.vehiculo?.modelo || ''}`.toLowerCase();
+    return cliente.includes(q) || vehiculo.includes(q);
+  });
 
   return (
     <>
       <div className="page-header">
         <div>
           <h1>Créditos</h1>
-          <div className="sub">{filtered.length} créditos · filtra por estado o busca por código / cliente</div>
+          <div className="sub">
+            {isLoading ? 'Cargando créditos…' : `${filtered.length} créditos · filtra por estado o busca por cliente / vehículo`}
+          </div>
         </div>
         <div className="page-actions">
           <Button variant="secondary" icon={<IconDownload size={16} />}>Exportar</Button>
@@ -34,7 +40,7 @@ export const CreditsList = ({ credits, onOpenCredit, onNew }) => {
           <div className="search">
             <IconSearch size={14} />
             <input
-              placeholder="Buscar por código o cliente"
+              placeholder="Buscar por cliente o vehículo"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -49,49 +55,52 @@ export const CreditsList = ({ credits, onOpenCredit, onNew }) => {
             </button>
           ))}
         </div>
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th style={{ width: 140 }}>Código</th>
-              <th>Cliente</th>
-              <th>Vehículo</th>
-              <th className="num">Monto (S/)</th>
-              <th className="num">Plazo</th>
-              <th className="num">TEA</th>
-              <th className="num">Cuota (S/)</th>
-              <th>Estado</th>
-              <th>Fecha</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((c) => (
-              <tr key={c.id} className="clickable" onClick={() => onOpenCredit(c)}>
-                <td className="mono">{c.id}</td>
-                <td>{c.client}</td>
-                <td>{c.vehicle}</td>
-                <td className="num">{c.amount}</td>
-                <td className="num">{c.term} m</td>
-                <td className="num">{c.tea}%</td>
-                <td className="num">{c.installment}</td>
-                <td><Badge status={c.status} /></td>
-                <td className="text-secondary">{c.date}</td>
-                <td><IconChevron size={14} /></td>
-              </tr>
-            ))}
-            {filtered.length === 0 && (
+
+        {isError ? (
+          <div className="empty">
+            <div className="illus"><IconFile size={56} /></div>
+            <h3>No se pudo cargar la lista de créditos</h3>
+            <p>Verifica que el backend esté disponible e inténtalo de nuevo.</p>
+          </div>
+        ) : (
+          <table className="tbl">
+            <thead>
               <tr>
-                <td colSpan={10}>
-                  <div className="empty">
-                    <div className="illus"><IconFile size={56} /></div>
-                    <h3>Sin resultados</h3>
-                    <p>Ningún crédito coincide con los filtros aplicados.</p>
-                  </div>
-                </td>
+                <th style={{ width: 90 }}>Código</th>
+                <th>Cliente</th>
+                <th>Vehículo</th>
+                <th className="num">Plazo</th>
+                <th>Estado</th>
+                <th>Fecha desembolso</th>
+                <th />
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {filtered.map((c) => (
+                <tr key={c.id} className="clickable" onClick={() => onOpenCredit(c)}>
+                  <td className="mono">#{c.id}</td>
+                  <td>{c.vehiculo?.cliente?.nombres} {c.vehiculo?.cliente?.apellidos}</td>
+                  <td>{c.vehiculo?.marca} {c.vehiculo?.modelo}</td>
+                  <td className="num">{c.plazo_meses} m</td>
+                  <td><Badge status={c.estado} /></td>
+                  <td className="text-secondary">{c.fecha_desembolso}</td>
+                  <td><IconChevron size={14} /></td>
+                </tr>
+              ))}
+              {!isLoading && filtered.length === 0 && (
+                <tr>
+                  <td colSpan={7}>
+                    <div className="empty">
+                      <div className="illus"><IconFile size={56} /></div>
+                      <h3>Sin resultados</h3>
+                      <p>Ningún crédito coincide con los filtros aplicados.</p>
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
       </div>
     </>
   );

@@ -1,81 +1,49 @@
-// Vehicles list — catalogue eligible for Compra Inteligente
+// Vehicles list — catalogue of vehicles registered in the real backend
 
 import React from 'react';
-import { Button, Kpi } from '../components/Primitives';
-import { IconDownload, IconPlus, IconSearch, IconChevronDown, IconChevron, IconCar } from '../components/Icons';
-import { vehicleSummary } from '../data/vehicles';
+import { Button } from '../components/Primitives';
+import { IconDownload, IconPlus, IconSearch, IconChevron, IconCar } from '../components/Icons';
+import { useVehicles } from '../hooks/useVehicles';
 import { fmtMoney } from '../data/amortize';
 
-const VEHICLE_STATUS_LABEL = {
-  DISPONIBLE: 'Disponible',
-  BAJO_STOCK: 'Stock bajo',
-  AGOTADO:    'Agotado',
-};
+// Código decorativo, no es un identificador real — nunca se usa para
+// rutear, buscar, ni como key de lista (esas cosas usan vehicle.id).
+export function vehicleCode(vehicle) {
+  const m = (vehicle.marca || '').slice(0, 3).toUpperCase();
+  const mo = (vehicle.modelo || '').slice(0, 3).toUpperCase();
+  const y = String(vehicle.anio || '').slice(-2);
+  return `${m}-${mo}-${y}`;
+}
 
-export const VehicleStatusBadge = ({ status }) => {
-  const map = {
-    DISPONIBLE: { cls: 'vigente',  label: 'DISPONIBLE' },
-    BAJO_STOCK: { cls: 'borrador', label: 'STOCK BAJO' },
-    AGOTADO:    { cls: 'anulado',  label: 'AGOTADO' },
-  };
-  const m = map[status] || map.DISPONIBLE;
-  return (
-    <span className={`badge badge-${m.cls}`}>
-      <span className="dot" />
-      {m.label}
-    </span>
+export function formatPrecio(precioVenta, moneda) {
+  const prefix = moneda === 'USD' ? '$' : 'S/';
+  return `${prefix} ${fmtMoney(Number(precioVenta))}`;
+}
+
+export const VehiclesList = ({ onOpenVehicle, onNewVehicle }) => {
+  const [query, setQuery] = React.useState('');
+  const { data: vehicles = [], isLoading, isError } = useVehicles();
+
+  const filtered = vehicles.filter((v) =>
+    !query ||
+    v.marca.toLowerCase().includes(query.toLowerCase()) ||
+    v.modelo.toLowerCase().includes(query.toLowerCase()) ||
+    `${v.cliente?.nombres} ${v.cliente?.apellidos}`.toLowerCase().includes(query.toLowerCase())
   );
-};
-
-export const VehiclesList = ({ vehicles, credits, onOpenVehicle }) => {
-  const [filter, setFilter]     = React.useState('TODOS');
-  const [category, setCategory] = React.useState('TODOS');
-  const [query, setQuery]       = React.useState('');
-
-  const enriched = React.useMemo(
-    () => vehicles.map((v) => ({ ...v, ...vehicleSummary(v, credits) })),
-    [vehicles, credits]
-  );
-
-  const categories = React.useMemo(
-    () => ['TODOS', ...Array.from(new Set(vehicles.map((v) => v.category)))],
-    [vehicles]
-  );
-
-  const filtered = enriched
-    .filter((v) => filter === 'TODOS' || v.status === filter)
-    .filter((v) => category === 'TODOS' || v.category === category)
-    .filter((v) =>
-      !query ||
-      v.sku.toLowerCase().includes(query.toLowerCase()) ||
-      v.brand.toLowerCase().includes(query.toLowerCase()) ||
-      v.model.toLowerCase().includes(query.toLowerCase())
-    );
-
-  // Catalogue-level KPIs
-  const totalModels   = enriched.length;
-  const available     = enriched.filter((v) => v.status === 'DISPONIBLE').length;
-  const totalFin      = enriched.reduce((s, v) => s + v.totalFinanciado, 0);
-  const avgPrice      = enriched.reduce((s, v) => s + v.priceList, 0) / Math.max(totalModels, 1);
 
   return (
     <>
       <div className="page-header">
         <div>
           <h1>Vehículos</h1>
-          <div className="sub">Catálogo de unidades elegibles para Compra Inteligente · {filtered.length} de {totalModels} mostrados</div>
+          <div className="sub">
+            {isLoading ? 'Cargando vehículos…' : `${filtered.length} de ${vehicles.length} mostrados`}
+          </div>
         </div>
         <div className="page-actions">
           <Button variant="secondary" icon={<IconDownload size={16} />}>Exportar</Button>
-          <Button icon={<IconPlus size={16} />}>Nuevo vehículo</Button>
+          <Button onClick={onNewVehicle} icon={<IconPlus size={16} />}>Nuevo vehículo</Button>
         </div>
-      </div>
-
-      <div className="kpi-grid">
-        <Kpi label="Modelos en catálogo" value={String(totalModels)}                     delta={`${categories.length - 1} categorías`} />
-        <Kpi label="Disponibles"         value={String(available)}                       delta={`${Math.round((available / Math.max(totalModels, 1)) * 100)}% del catálogo`} />
-        <Kpi label="Precio promedio"     value={`S/ ${fmtMoney(avgPrice)}`}              delta="+2.4% vs. trimestre anterior" />
-        <Kpi label="Financiado total"    value={`S/ ${fmtMoney(totalFin)}`}              delta="Activo en cartera" />
       </div>
 
       <div className="table-wrap">
@@ -83,103 +51,58 @@ export const VehiclesList = ({ vehicles, credits, onOpenVehicle }) => {
           <div className="search">
             <IconSearch size={14} />
             <input
-              placeholder="Buscar por marca, modelo o SKU"
+              placeholder="Buscar por marca, modelo o cliente"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          {['TODOS', 'DISPONIBLE', 'BAJO_STOCK', 'AGOTADO'].map((f) => (
-            <button
-              key={f}
-              className={`filter-chip${filter === f ? ' active' : ''}`}
-              onClick={() => setFilter(f)}
-            >
-              {f === 'TODOS' ? 'Todos' : VEHICLE_STATUS_LABEL[f]}
-            </button>
-          ))}
-          <div className="toolbar-sep" />
-          <div className="toolbar-group">
-            <span className="toolbar-label">Categoría</span>
-            <div className="select-wrap">
-              <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                {categories.map((c) => (
-                  <option key={c} value={c}>{c === 'TODOS' ? 'Todas' : c}</option>
-                ))}
-              </select>
-              <IconChevronDown size={14} />
-            </div>
-          </div>
         </div>
 
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th style={{ width: 110 }}>SKU</th>
-              <th>Marca y modelo</th>
-              <th>Categoría</th>
-              <th>Ficha</th>
-              <th className="num">Precio (S/)</th>
-              <th className="num">Máx. financ.</th>
-              <th className="num">Stock</th>
-              <th className="num">Créditos</th>
-              <th>Estado</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((v) => (
-              <tr key={v.sku} className="clickable" onClick={() => onOpenVehicle(v)}>
-                <td className="mono">{v.sku}</td>
-                <td>
-                  <div className="cell-stack">
-                    <span className="primary">{v.brand} {v.model}</span>
-                    <span className="secondary">Año {v.year} · {v.dealer}</span>
-                  </div>
-                </td>
-                <td>{v.category}</td>
-                <td>
-                  <div className="cell-stack">
-                    <span className="primary">{v.transmission} · {v.engine}</span>
-                    <span className="secondary">{v.fuel}</span>
-                  </div>
-                </td>
-                <td className="num">{fmtMoney(v.priceList)}</td>
-                <td className="num">
-                  {v.maxFinPct}%
-                  <span className="num-aux"> · {v.maxTermMonths}m</span>
-                </td>
-                <td className="num">
-                  {v.stock > 0 ? v.stock : <span className="text-muted">—</span>}
-                </td>
-                <td className="num">
-                  {v.count > 0 ? (
-                    <>
-                      {v.count}
-                      {v.vigentes > 0 && v.vigentes !== v.count && (
-                        <span className="num-aux"> · {v.vigentes} vig.</span>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-muted">—</span>
-                  )}
-                </td>
-                <td><VehicleStatusBadge status={v.status} /></td>
-                <td><IconChevron size={14} /></td>
-              </tr>
-            ))}
-            {filtered.length === 0 && (
+        {isError ? (
+          <div className="empty">
+            <div className="illus"><IconCar size={56} /></div>
+            <h3>No se pudo cargar el catálogo de vehículos</h3>
+            <p>Verifica que el backend esté disponible e inténtalo de nuevo.</p>
+          </div>
+        ) : (
+          <table className="tbl">
+            <thead>
               <tr>
-                <td colSpan={10}>
-                  <div className="empty">
-                    <div className="illus"><IconCar size={56} /></div>
-                    <h3>Sin resultados</h3>
-                    <p>Ningún vehículo coincide con los filtros aplicados.</p>
-                  </div>
-                </td>
+                <th style={{ width: 110 }}>Código</th>
+                <th>Marca y modelo</th>
+                <th className="num">Año</th>
+                <th className="num">Precio</th>
+                <th>Cliente</th>
+                <th />
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {filtered.map((v) => (
+                <tr key={v.id} className="clickable" onClick={() => onOpenVehicle(v)}>
+                  <td className="mono">{vehicleCode(v)}</td>
+                  <td>{v.marca} {v.modelo}</td>
+                  <td className="num">{v.anio}</td>
+                  <td className="num">{formatPrecio(v.precio_venta, v.moneda)}</td>
+                  <td className="text-secondary">
+                    {v.cliente ? `${v.cliente.nombres} ${v.cliente.apellidos}` : '—'}
+                  </td>
+                  <td><IconChevron size={14} /></td>
+                </tr>
+              ))}
+              {!isLoading && filtered.length === 0 && (
+                <tr>
+                  <td colSpan={6}>
+                    <div className="empty">
+                      <div className="illus"><IconCar size={56} /></div>
+                      <h3>Sin resultados</h3>
+                      <p>Ningún vehículo coincide con la búsqueda.</p>
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
       </div>
     </>
   );
