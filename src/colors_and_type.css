@@ -1,0 +1,217 @@
+/* ============================================================
+   Compra Inteligente — Design Tokens
+   Single source of truth for color, type, spacing, radius, shadow.
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  /* ---------- COLOR — PRIMARY (Navy) ---------- */
+  --ci-navy-900: #0B2240;   /* hover/pressed primary */
+  --ci-navy-800: #0F2A4A;   /* primary brand — buttons, top bar, sidebar */
+  --ci-navy-700: #1E3A66;   /* sidebar active item bg */
+  --ci-navy-600: #2C4D80;   /* navy text on light surfaces (rare) */
+
+  /* ---------- COLOR — ACCENT (Link Blue) ---------- */
+  --ci-blue-700: #1D4ED8;
+  --ci-blue-600: #2563EB;   /* links, secondary actions */
+  --ci-blue-500: #3B82F6;
+  --ci-blue-50:  #EFF6FF;   /* focus ring tint, link-hover bg */
+
+  /* ---------- COLOR — NEUTRALS ---------- */
+  --ci-slate-900: #0F172A;  /* text primary */
+  --ci-slate-700: #334155;  /* text strong-secondary */
+  --ci-slate-500: #64748B;  /* text secondary, icons resting */
+  --ci-slate-400: #94A3B8;  /* icon disabled, placeholder */
+  --ci-slate-300: #CBD5E1;  /* divider strong */
+  --ci-slate-200: #E2E8F0;  /* border default */
+  --ci-slate-100: #F1F5F9;  /* hover bg, secondary button bg */
+  --ci-slate-50:  #F8FAFC;  /* canvas */
+  --ci-white:     #FFFFFF;  /* card / table surface */
+
+  /* ---------- COLOR — SEMANTIC (Status) ----------
+     Each has a tint (background), a base (border/icon), and a text shade. */
+  /* BORRADOR — amber */
+  --ci-amber-50:  #FEF3C7;
+  --ci-amber-500: #F59E0B;
+  --ci-amber-700: #B45309;
+
+  /* VIGENTE — green */
+  --ci-green-50:  #DCFCE7;
+  --ci-green-500: #16A34A;
+  --ci-green-700: #15803D;
+
+  /* ANULADO — red */
+  --ci-red-50:    #FEE2E2;
+  --ci-red-500:   #DC2626;
+  --ci-red-700:   #B91C1C;
+
+  /* ---------- SEMANTIC ALIASES ---------- */
+  --bg-canvas:    var(--ci-slate-50);
+  --bg-surface:   var(--ci-white);
+  --bg-sunken:    var(--ci-slate-100);
+  --bg-inverse:   var(--ci-navy-800);
+
+  --fg-primary:   var(--ci-slate-900);
+  --fg-secondary: var(--ci-slate-500);
+  --fg-strong:    var(--ci-slate-700);
+  --fg-muted:     var(--ci-slate-400);
+  --fg-inverse:   var(--ci-white);
+  --fg-link:      var(--ci-blue-600);
+
+  --border-default: var(--ci-slate-200);
+  --border-strong:  var(--ci-slate-300);
+  --border-focus:   var(--ci-blue-600);
+  --border-error:   var(--ci-red-500);
+
+  --brand-primary:    var(--ci-navy-800);
+  --brand-primary-hover: var(--ci-navy-900);
+
+  /* ---------- TYPOGRAPHY ---------- */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Type scale — px */
+  --fs-xs:   12px;  /* captions, badge, table caption */
+  --fs-sm:   13px;  /* table body */
+  --fs-base: 14px;  /* body, labels, buttons */
+  --fs-md:   16px;  /* emphasized body */
+  --fs-lg:   18px;  /* section title */
+  --fs-xl:   20px;
+  --fs-2xl:  24px;  /* page title */
+  --fs-3xl:  32px;  /* KPI value */
+
+  /* Line height */
+  --lh-tight:  1.2;
+  --lh-snug:   1.3;
+  --lh-body:   1.5;
+  --lh-table:  1.4;
+
+  /* Weights */
+  --fw-regular: 400;
+  --fw-medium:  500;
+  --fw-semibold: 600;
+  --fw-bold:    700;
+
+  /* ---------- SPACING — 4px base ---------- */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ---------- RADIUS ---------- */
+  --radius-sm: 4px;   /* tooltip, chip */
+  --radius-md: 6px;   /* button, input, badge */
+  --radius-lg: 8px;   /* card, modal */
+  --radius-pill: 999px;
+
+  /* ---------- SHADOW ---------- */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 2px 4px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 8px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 8px 16px rgba(15, 23, 42, 0.08);
+  --shadow-xl: 0 16px 32px rgba(15, 23, 42, 0.12);
+  --shadow-focus: 0 0 0 2px var(--ci-white), 0 0 0 4px var(--ci-blue-600);
+
+  /* ---------- LAYOUT ---------- */
+  --sidebar-w: 240px;
+  --sidebar-collapsed-w: 64px;
+  --topbar-h: 56px;
+  --content-max: 1440px;
+  --content-gutter: 32px;
+
+  /* ---------- DURATION / EASING ---------- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 220ms;
+}
+
+/* ============================================================
+   Base + semantic element styles
+   ============================================================ */
+
+html, body {
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: var(--lh-body);
+  color: var(--fg-primary);
+  background: var(--bg-canvas);
+  font-feature-settings: "tnum", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, .h1 {
+  font-size: var(--fs-2xl);
+  line-height: var(--lh-snug);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.01em;
+  color: var(--fg-primary);
+}
+
+h2, .h2 {
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-primary);
+}
+
+h3, .h3 {
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-primary);
+}
+
+p, .body {
+  font-size: var(--fs-base);
+  line-height: var(--lh-body);
+  color: var(--fg-primary);
+}
+
+.caption {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-body);
+  color: var(--fg-secondary);
+}
+
+.label {
+  font-size: var(--fs-base);
+  line-height: var(--lh-snug);
+  font-weight: var(--fw-medium);
+  color: var(--fg-strong);
+}
+
+.kpi-label {
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--fg-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: var(--fw-medium);
+}
+
+.kpi-value {
+  font-size: var(--fs-3xl);
+  line-height: var(--lh-tight);
+  font-weight: var(--fw-semibold);
+  color: var(--brand-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mono, .num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+a {
+  color: var(--fg-link);
+  text-decoration: none;
+}
+a:hover { text-decoration: underline; }

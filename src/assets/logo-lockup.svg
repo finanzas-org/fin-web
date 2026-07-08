@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 56" width="280" height="56">
+  
+  <rect x="0" y="0" width="56" height="56" rx="8" fill="#0F2A4A"></rect>
+  <text x="28" y="38" font-family="Inter, sans-serif" font-size="26" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="-1">CI</text>
+  
+  <text x="72" y="26" font-family="Inter, sans-serif" font-size="17" font-weight="600" fill="#0F172A" letter-spacing="-0.3">Compra</text>
+  <text x="72" y="46" font-family="Inter, sans-serif" font-size="17" font-weight="400" fill="#64748B" letter-spacing="-0.3">Inteligente</text>
+</svg>
