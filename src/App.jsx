@@ -21,7 +21,6 @@ import { ClientForm } from './screens/ClientForm';
 import { VehiclesList } from './screens/VehiclesList';
 import { VehicleDetail } from './screens/VehicleDetail';
 import { VehicleForm } from './screens/VehicleForm';
-// Reports is migrated (src/screens/Reports.jsx) but intentionally not routed here yet.
 
 import { useClient, useClientCredits, useCreateClient, useUpdateClient } from './hooks/useClients';
 import { useVehicle, useCreateVehicle, useUpdateVehicle } from './hooks/useVehicles';

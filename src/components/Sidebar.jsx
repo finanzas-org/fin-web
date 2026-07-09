@@ -1,6 +1,6 @@
 // Sidebar — persistent left navigation
 
-import { IconDashboard, IconCredits, IconClients, IconCar, IconReport, IconLogout } from './Icons';
+import { IconDashboard, IconCredits, IconClients, IconCar, IconLogout } from './Icons';
 
 export const Sidebar = ({ active, onNavigate, onLogout, advisor }) => {
   const items = [
@@ -8,7 +8,6 @@ export const Sidebar = ({ active, onNavigate, onLogout, advisor }) => {
     { id: 'creditos',  label: 'Créditos',  Icon: IconCredits },
     { id: 'clientes',  label: 'Clientes',  Icon: IconClients },
     { id: 'vehiculos', label: 'Vehículos', Icon: IconCar },
-    { id: 'reportes',  label: 'Reportes',  Icon: IconReport },
   ];
   return (
     <aside className="sidebar">
